@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Розклад занять — WCY</title>
+<style>
+:root{
+  --bg:#ffffff;
+  --card:#f3faf3;
+  --accent:#1f8a55;
+  --muted:#7b8b80;
+  --border:#e6f2e6;
+  --radius:12px;
+  --maxw:1100px;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+body{
+  background: linear-gradient(180deg, #ffffff 0%, #fcfefc 40%);
+  color:#0b2b1d;
+  margin:0;
+  padding:36px;
+  display:flex;
+  justify-content:center;
+}
+.container{
+  width:100%;
+  max-width:var(--maxw);
+  padding:0 14px;
+}
+.header{
+  font-size:44px;
+  font-weight:800;
+  color:var(--accent);
+  margin:0 0 10px 6px;
+}
+.hint{color:var(--muted); margin:0 0 24px 6px}
+
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:18px;
+  margin-bottom:18px;
+  box-shadow:0 1px 0 rgba(0,0,0,0.03);
+}
+
+/* input area */
+.form-row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+label{display:block; font-weight:600; margin-bottom:6px}
+.input{
+  flex:1 1 600px;
+}
+.input input{
+  width:100%;
+  padding:12px 14px;
+  border-radius:8px;
+  border:1px solid #e3efe3;
+  background:#fff;
+  font-size:15px;
+}
+.controls{
+  display:flex;
+  gap:10px;
+  align-items:center;
+}
+.btn{
+  padding:10px 14px;
+  border-radius:8px;
+  border:1px solid rgba(0,0,0,0.06);
+  background:#fff;
+  cursor:pointer;
+  font-weight:600;
+}
+.btn.primary{
+  background:var(--accent);
+  color:#fff;
+  border-color: rgba(0,0,0,0.06);
+}
+.btn.outline{
+  background:transparent;
+  border:1px solid var(--accent);
+  color:var(--accent);
+}
+.error{color:#9b2b2b; margin-top:12px}
+
+/* tabs and schedule */
+.tabs{display:flex; gap:8px; margin-bottom:12px}
+.tab{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid #ddd;
+  background:#fff;
+  cursor:pointer;
+  font-weight:600;
+}
+.tab.active{border:2px solid #0b2b1d; box-shadow:0 0 0 3px rgba(15,120,72,0.05);}
+
+/* schedule card */
+.schedule-card{padding:18px; border-radius:10px; background:#fbfff9; border:1px solid #e9f3ea}
+.schedule-title{font-size:28px; margin:6px 0 12px 0; font-weight:800; color:#0f5c37}
+.schedule{overflow:auto; max-height:560px; border-radius:8px; padding:8px; background:#fff}
+
+/* table styles */
+.schedule table{width:100%; border-collapse:collapse}
+.schedule th, .schedule td{border:1px solid #e6efe6; padding:6px; text-align:center; font-size:13px; vertical-align:middle}
+.schedule thead th{background:#f0fff4; color:var(--accent); font-weight:700}
+
+/* small */
+.small{font-size:13px; color:var(--muted)}
+.footer{margin-top:10px; color:var(--muted); font-size:13px}
+
+/* responsive */
+@media (max-width:900px){
+  .header{font-size:32px}
+  .input{flex-basis:100%}
+  .controls{width:100%; justify-content:space-between}
+}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="header">Розклад занять</h1>
+    <p class="hint">Введіть номер групи, щоб побачити розклад</p>
+
+    <form id="groupForm" class="card" onsubmit="return false;">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div>
+          <label for="groupInput">Введіть номер групи</label>
+          <div class="form-row">
+            <div class="input">
+              <input id="groupInput" name="group" placeholder="Наприклад: WCY25IY2S1" />
+            </div>
+            <div class="controls">
+              <button id="confirmBtn" class="btn primary" type="button">Підтвердити</button>
+              <button id="openBtn" class="btn outline" type="button">Перейти до розкладу</button>
+            </div>
+          </div>
+        </div>
+        <p id="error" class="error" aria-live="polite"></p>
+      </div>
+    </form>
+
+    <div id="viewer" class="card" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="tabs" role="tablist" aria-label="Вибір періоду">
+          <button class="tab" data-mode="today">Сьогодні</button>
+          <button class="tab" data-mode="tomorrow">Завтра</button>
+          <button class="tab active" data-mode="week">Тиждень</button>
+        </div>
+        <div class="small">Легкий дизайн — біло/зелений • Сайт-парсер</div>
+      </div>
+
+      <h2 id="title" class="schedule-title">Розклад на тиждень</h2>
+      <div class="schedule-card">
+        <div id="scheduleContainer" class="schedule">
+          <p class="small">Введіть номер групи та натисніть "Підтвердити".</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer small">Якщо розклад не завантажується — сервер може блокувати CORS. Я намагаюся обійти це через публічний проксі (AllOrigins).</div>
+  </div>
+
+<script>
+/*
+  Основні особливості:
+  - збереження номера групи в localStorage (ключ: wcy_group)
+  - намагання зробити direct fetch (mode:'cors'), якщо не вдається — fallback на allorigins raw
+  - вибір найбільшої таблиці по кількості комірок
+  - кнопки Today/Tomorrow/Week (heuristic для Today/Tomorrow: використовує перші 2 "датні" колонки або другий стовпець)
+*/
+
+const groupInput = document.getElementById('groupInput');
+const confirmBtn = document.getElementById('confirmBtn');
+const openBtn = document.getElementById('openBtn');
+const errorEl = document.getElementById('error');
+const viewer = document.getElementById('viewer');
+const scheduleContainer = document.getElementById('scheduleContainer');
+const tabs = document.querySelectorAll('.tab');
+const titleEl = document.getElementById('title');
+
+const STORAGE_KEY = 'wcy_group';
+let lastHtml = null;
+let lastTable = null;
+let lastCandidateHeaderTexts = [];
+
+function makeUrl(group){
+  return `https://planzajec.wcy.wat.edu.pl/pl/rozklad?grupa_id=${encodeURIComponent(group)}`;
+}
+
+// load saved group on start
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    groupInput.value = saved;
+    doFetchAndRender(saved);
+  }
+});
+
+// handlers
+confirmBtn.addEventListener('click', () => {
+  const g = groupInput.value.trim();
+  if(!g){ showError('Введіть номер групи'); return; }
+  localStorage.setItem(STORAGE_KEY, g);
+  doFetchAndRender(g);
+});
+
+openBtn.addEventListener('click', () => {
+  const g = groupInput.value.trim();
+  if(!g){ showError('Введіть номер групи'); return; }
+  window.open(makeUrl(g), '_blank');
+});
+
+tabs.forEach(t => t.addEventListener('click', () => {
+  tabs.forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  const mode = t.dataset.mode;
+  if(!lastHtml){
+    // nothing loaded yet
+    return;
+  }
+  renderMode(mode);
+}));
+
+function showError(msg){
+  errorEl.textContent = msg;
+  setTimeout(()=> { errorEl.textContent = ''; }, 7000);
+}
+
+// fetch with fallback
+async function fetchHtml(url){
+  // 1) try direct fetch - might fail due to CORS
+  try{
+    const r = await fetch(url, {mode:'cors'});
+    if(r.ok){
+      const txt = await r.text();
+      if(txt && txt.length > 100) return txt;
+    }
+  }catch(e){
+    // ignore and try proxy
+    console.log('Direct fetch failed, will try proxy.', e);
+  }
+
+  // 2) try AllOrigins raw endpoint
+  // note: allorigins has /raw?url= which returns raw HTML content
+  const proxy = 'https://api.allorigins.win/raw?url=';
+  const prox = proxy + encodeURIComponent(url);
+  const r2 = await fetch(prox);
+  if(!r2.ok) throw new Error('Proxy returned non-ok status');
+  return await r2.text();
+}
+
+// find largest table
+function findBestTable(doc){
+  const tables = Array.from(doc.querySelectorAll('table'));
+  if(tables.length === 0) return null;
+  let best = tables[0], bestCount = 0;
+  tables.forEach(t => {
+    const c = t.querySelectorAll('td,th').length;
+    if(c > bestCount){ best = t; bestCount = c; }
+  });
+  return best;
+}
+
+// helper: extract header row texts (array)
+function getHeaderTexts(table){
+  // try thead first
+  let headers = table.querySelectorAll('thead th');
+  if(headers.length === 0){
+    // try first row
+    const firstRow = table.querySelector('tr');
+    if(firstRow) headers = firstRow.querySelectorAll('th,td');
+  }
+  return Array.from(headers).map(h => h.textContent.trim());
+}
+
+// render full table into our container (sanitize)
+function renderFullTable(table){
+  // clone to avoid cross-document nodes
+  const clone = table.cloneNode(true);
+  // remove script tags and on* attributes
+  clone.querySelectorAll('script').forEach(s => s.remove());
+  clone.querySelectorAll('*').forEach(el => {
+    [...el.attributes].forEach(attr => { if(attr.name.startsWith('on')) el.removeAttribute(attr.name); });
+  });
+  // clear container and append
+  scheduleContainer.innerHTML = '';
+  scheduleContainer.appendChild(clone);
+  // add small tools
+  addTools();
+}
+
+// attempt to render single-day column (index)
+function renderSingleColumn(table, colIndex){
+  const newT = document.createElement('table');
+  // copy header row
+  const rows = table.querySelectorAll('tr');
+  rows.forEach((r,ri) => {
+    const cells = Array.from(r.querySelectorAll('th,td'));
+    const tr = document.createElement('tr');
+    if(cells[0]) tr.appendChild(cells[0].cloneNode(true)); // assume first col = time/label
+    if(cells[colIndex]) tr.appendChild(cells[colIndex].cloneNode(true));
+    newT.appendChild(tr);
+  });
+  scheduleContainer.innerHTML = '';
+  scheduleContainer.appendChild(newT);
+  addTools();
+}
+
+// small utilities UI
+function addTools(){
+  // make links open in new tab
+  scheduleContainer.querySelectorAll('a').forEach(a => a.target = '_blank');
+
+  // Add copy button (if not present)
+  if(!document.getElementById('copyHtmlBtn')){
+    const btn = document.createElement('button');
+    btn.id = 'copyHtmlBtn';
+    btn.className = 'btn';
+    btn.style.marginTop = '10px';
+    btn.textContent = 'Копіювати HTML розкладу';
+    btn.addEventListener('click', () => {
+      navigator.clipboard.writeText(scheduleContainer.innerHTML).then(()=> alert('Скопійовано'));
+    });
+    scheduleContainer.parentElement.appendChild(btn);
+  }
+}
+
+// main: fetch + parse + render
+async function doFetchAndRender(group){
+  const url = makeUrl(group);
+  errorEl.textContent = '';
+  viewer.style.display = 'block';
+  scheduleContainer.innerHTML = '<p class="small">Завантаження...</p>';
+  try{
+    const html = await fetchHtml(url);
+    lastHtml = html;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+
+    const table = findBestTable(doc);
+    if(!table){
+      scheduleContainer.innerHTML = '<p class="small">Розклад не знайдено на сторінці. Можливо, змінилась структура сайту або введено невірний номер групи.</p>';
+      lastTable = null;
+      return;
+    }
+    lastTable = table;
+    // store header texts for heuristics
+    lastCandidateHeaderTexts = getHeaderTexts(table);
+
+    // default render = week (full)
+    renderFullTable(table);
+    titleEl.textContent = 'Розклад на тиждень';
+    // set active tab to week
+    tabs.forEach(t=> t.classList.remove('active'));
+    document.querySelector('.tab[data-mode="week"]').classList.add('active');
+  }catch(err){
+    console.error(err);
+    lastHtml = null;
+    lastTable = null;
+    scheduleContainer.innerHTML = '<p class="small">Не вдалося завантажити розклад. Спробуйте ще раз або перевірте номер групи.</p>';
+    showError('Помилка: Не вдалося завантажити розклад.');
+  }
+}
+
+// render based on mode (today/tomorrow/week)
+function renderMode(mode){
+  if(!lastTable){ scheduleContainer.innerHTML = '<p class="small">Немає завантаженого розкладу. Спершу натисніть "Підтвердити".</p>'; return; }
+  if(mode === 'week'){
+    renderFullTable(lastTable);
+    titleEl.textContent = 'Розклад на тиждень';
+    return;
+  }
+
+  // find candidate date-like columns in header texts
+  const headerTexts = lastCandidateHeaderTexts; // array of strings
+  // regex: day numbers or Polish month abbreviations or roman numerals used in that table
+  const dateRegex = /\\d{1,2}|sty|lut|mar|kwi|maj|cze|lip|sie|wrz|pa[zź]|lis|gru|I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII/i;
+
+  const candidates = headerTexts.map((t,i) => ({t,i})).filter(x => dateRegex.test(x.t));
+  // If first header is likely time label (e.g., "08:00") we want to avoid selecting that as day
+  // choose first candidate index > 0
+  const candidateIndices = candidates.map(c=>c.i).filter(i=>i>0);
+
+  let chosenIndex = -1;
+  if(candidateIndices.length >= 1){
+    // heuristics: for 'today' -> first candidate; for 'tomorrow' -> second if exists else first
+    chosenIndex = (mode === 'today') ? candidateIndices[0] : (candidateIndices[1] ?? candidateIndices[0]);
+  } else {
+    // fallback: try to choose column 1 (second column) if exists
+    chosenIndex = 1;
+  }
+
+  // safety: ensure chosenIndex within bounds
+  const maxCols = lastTable.querySelector('tr') ? lastTable.querySelectorAll('tr:first-child th, tr:first-child td').length : 0;
+  if(chosenIndex < 0 || chosenIndex >= maxCols){
+    // fallback to full table
+    renderFullTable(lastTable);
+    titleEl.textContent = mode === 'today' ? 'Розклад (сьогодні — повний вигляд)' : 'Розклад (завтра — повний вигляд)';
+  } else {
+    renderSingleColumn(lastTable, chosenIndex);
+    titleEl.textContent = mode === 'today' ? 'Розклад на сьогодні' : 'Розклад на завтра';
+  }
+}
+
+</script>
+</body>
+</html>
